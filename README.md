@@ -4,7 +4,7 @@ A privacy-first, smart-glasses-inspired environmental intelligence concept creat
 
 ## Run locally
 
-No dependencies or API keys are required. Serve this folder with `python3 -m http.server 8000` and open `http://localhost:8000`.
+No dependencies or API keys are required. Run `node build.mjs` to assemble and verify the video segments, then serve with `python3 -m http.server 8000 --directory dist` and open `http://localhost:8000`.
 
 ## What's implemented
 
@@ -15,7 +15,7 @@ No dependencies or API keys are required. Serve this folder with `python3 -m htt
 
 ## Scope
 
-This is a prototype, NOT a real-time AI recognition model, route planner, live translator, safety system, or finished glasses integration. Sample annotations and scene descriptions are scripted and illustrative. The provided third-party reference video is not republished. No authentication, billing, or paid external AI API is integrated. These are future production decisions.
+This is a prototype, NOT a real-time AI recognition model, route planner, live translator, safety system, or finished glasses integration. Sample annotations and scene descriptions are scripted and illustrative. The user-supplied Bangkok reference film is presented separately from the simulated studio. Its personal labels are unverified. The 1620×1080 H.264 and AAC streams are preserved with fast-start MP4 packaging. No authentication, billing, or paid external AI API is integrated. These are future production decisions.
 
 ## Deployment
 
