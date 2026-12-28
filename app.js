@@ -13,21 +13,83 @@ async function camera(){$('filmVideo').pause();if(source==='camera'&&stream)retu
 function scan(){if(busy)return;if(source==='camera'&&(!$('camera').videoWidth||!stream)){status('Camera is not ready yet.');return;}busy=true;$('analyze').disabled=true;state('Scanning…');status(source==='simulation'?'Running illustrative scene scan…':'Measuring local frame brightness…');$('scanline').classList.remove('scanning');void $('scanline').offsetWidth;$('scanline').classList.add('scanning');timer=setTimeout(()=>{timer=null;if(source==='simulation'){render();status('Illustrative scan complete.');}else{try{const c=$('analysisCanvas'),ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage($('camera'),0,0,c.width,c.height);let d=ctx.getImageData(0,0,c.width,c.height).data,sum=0;for(let i=0;i<d.length;i+=4)sum+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];let level=Math.round(sum/(d.length/4)/255*100);const label=level<30?'Low light':level>67?'Bright frame':'Moderate light';setInsight(label,`Average frame brightness: ${level}%. This is a local pixel measurement, not an AI interpretation. No footage is saved or transmitted.`);status('Local measurement complete.');}catch{status('Could not read the current frame. Try again.')}}busy=false;state('Scan complete');$('analyze').disabled=false;},950);}
 buttons.forEach(b=>b.addEventListener('click',()=>{cancelScan();mode=b.dataset.mode;render();status(source==='simulation'?'Mode selected.':'Live AI mode is not connected.')}));$('simSource').onclick=simulation;$('cameraSource').onclick=()=>source==='camera'?simulation():camera();$('analyze').onclick=scan;$('overlayToggle').onclick=()=>{overlays=!overlays;$('overlayToggle').textContent=overlays?'Overlays on':'Overlays off';$('overlayToggle').setAttribute('aria-pressed',overlays);document.querySelector('.camera-hud').hidden=!overlays;$('markers').hidden=!overlays;if(source==='simulation')render();};$('speak').onclick=()=>{if(!('speechSynthesis' in window)){status('Speech synthesis is unavailable in this browser.');return;}window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(lastDescription);utterance.rate=.88;utterance.lang='en-US';utterance.onstart=()=>status('Speaking description…');utterance.onend=()=>status('Description complete.');utterance.onerror=()=>status('Audio unavailable in this browser.');window.speechSynthesis.speak(utterance)};$('expand').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if($('viewport').requestFullscreen)await $('viewport').requestFullscreen();else status('Fullscreen is not supported on this browser.')}catch{status('Fullscreen unavailable.')}};
 function theme(value){document.documentElement.dataset.theme=value;$('theme').textContent=value==='dark'?'☀':'☾';$('theme').setAttribute('aria-label',value==='dark'?'Switch to light theme':'Switch to dark theme');try{localStorage.setItem('astra-world-theme',value)}catch{}}let initial='dark';try{initial=localStorage.getItem('astra-world-theme')==='light'?'light':'dark'}catch{}theme(initial);$('theme').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');$('year').textContent=new Date().getFullYear();window.addEventListener('pagehide',()=>{simulation();if('speechSynthesis'in window)window.speechSynthesis.cancel()});render();
-const film=$('filmVideo');
-$('watch').onclick=()=>{
-  $('film').scrollIntoView({block:'center'});
-  if(film.paused)film.play().catch(()=>{$('fallback').hidden=false;});
-  else film.pause();
+const film=$('filmVideo'), playButton=$('inlinePlay'), sound=$('sound'), message=$('playStatus');
+let switched=false, loadingTimer;
+function syncFilm(){
+  $('watch').textContent=film.paused?'▷ Watch film':'Ⅱ Pause film';
+  sound.textContent=film.muted?'Sound on':'Mute';
+  playButton.hidden=!film.paused;
+}
+let preparing=false,localFilm;
+async function retryFilm(){
+  if(preparing)return;
+  clearTimeout(loadingTimer);
+  if(switched){
+    message.textContent='Video unavailable. Tap Retry to reload.';
+    playButton.hidden=false;
+    playButton.textContent='↻ Retry';
+    return;
+  }
+  switched=true;
+  preparing=true;
+  message.textContent='Preparing video…';
+  playButton.hidden=true;
+  const controller=new AbortController();
+  const stop=setTimeout(()=>controller.abort(),25000);
+  try{
+    const response=await fetch('/assets/bangkok-mobile.mp4',{signal:controller.signal});
+    if(!response.ok)throw Error();
+    const blob=await response.blob();
+    if(blob.size!==6733759)throw Error();
+    if(localFilm)URL.revokeObjectURL(localFilm);
+    localFilm=URL.createObjectURL(new Blob([blob],{type:'video/mp4'}));
+    film.loop=false;film.src=localFilm;
+    film.load();
+    message.textContent='';
+    playButton.hidden=false;
+    if(!document.hidden)startFilm();
+  }catch{
+    message.textContent='Video unavailable. Tap Retry to reload.';
+    playButton.textContent='↻ Retry';
+    playButton.hidden=false;
+  }finally{preparing=false;clearTimeout(stop)}
+}
+function startFilm(){
+  if(film.error){retryFilm();return}
+  film.play().catch(err=>{
+    if(err.name==='NotSupportedError'&&!switched) retryFilm();
+    else if(err.name!=='AbortError')syncFilm();
+  });
+}
+playButton.onclick=()=>{
+  if(switched&&(film.error||playButton.textContent.includes('Retry'))){switched=false;retryFilm();return}
+  startFilm();
 };
-film.onplay=()=>{
+$('watch').onclick=()=>{
+  if(film.paused)playButton.click();else film.pause();
+  $('film').scrollIntoView({block:'center'});
+};
+sound.onclick=()=>{film.muted=!film.muted;if(film.paused)startFilm();syncFilm()};
+film.onvolumechange=syncFilm;
+film.onplaying=()=>{
+  clearTimeout(loadingTimer);
+  message.textContent='';
+  playButton.textContent='▶ Play film';
   if(source==='camera')simulation();
   if('speechSynthesis' in window)window.speechSynthesis.cancel();
-  $('watch').textContent='Ⅱ Pause film';
+  syncFilm();
 };
-film.onpause=()=>{$('watch').textContent=film.ended?'↻ Replay film':'▷ Watch film'};
-film.onerror=()=>{$('fallback').hidden=false};
-if(film.error)$('fallback').hidden=false;
+film.onwaiting=()=>{
+  clearTimeout(loadingTimer);
+  loadingTimer=setTimeout(()=>{if(!film.paused&&film.readyState<3)retryFilm()},9000);
+};
+film.onpause=()=>{clearTimeout(loadingTimer);syncFilm()};
+film.onerror=retryFilm;
 $('speak').addEventListener('click',()=>film.pause());
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){film.pause();if(stream||$('cameraSource').disabled)simulation();}
 });
+syncFilm();
+if(film.error)retryFilm();
+else if(film.paused&&!matchMedia('(prefers-reduced-motion: reduce)').matches)startFilm();
+else if(matchMedia('(prefers-reduced-motion: reduce)').matches){film.autoplay=false;film.pause()}

@@ -36,3 +36,8 @@ figcaption span{font:12px ui-monospace,monospace;color:var(--gold)}
 #film details[open] summary:before{content:'−'}
 #film summary:hover{color:var(--ink)}
 #filmVideo:focus-visible{outline:3px solid var(--gold);outline-offset:-4px}
+.player{position:relative}
+#inlinePlay{position:absolute;z-index:2;top:45%;left:50%;transform:translate(-50%,-50%);border-radius:40px;background:#111d;color:#fff;border:1px solid #ffffff80;padding:14px 24px;font-weight:650}
+.filmTools{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:12px}
+#sound{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 15px;min-height:44px;white-space:nowrap;color:var(--gold);font-weight:700}
+#playStatus{color:var(--gold);font-size:13px}
